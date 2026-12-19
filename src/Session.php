@@ -38,6 +38,13 @@ class Session
     private static $savePath = null;
 
     /**
+     * Whether cookie parameters were set explicitly with setCookieParams()
+     *
+     * @var bool
+     */
+    private static $cookieParamsConfigured = false;
+
+    /**
      * Set the custom path for storing session files
      * 
      * Must be called before session_start() to take effect.
@@ -55,6 +62,11 @@ class Session
      * 
      * If the session has already been started, this method does nothing.
      * Automatically manages flash data lifecycle.
+     *
+     * Before starting, secure defaults are applied: strict mode (unknown
+     * session IDs are rejected, preventing session fixation), cookie-only
+     * session IDs, and, unless setCookieParams() was called, an HttpOnly
+     * cookie with SameSite=Lax that is marked Secure over HTTPS.
      * 
      * @return bool True if session was started, false if already started
      */
@@ -68,10 +80,46 @@ class Session
             session_save_path(self::$savePath);
         }
 
+        self::applySecureDefaults();
+
         session_start();
         self::$started = true;
 
         return true;
+    }
+
+    /**
+     * Apply secure session settings before the session starts.
+     *
+     * Skipped when the session is already active or headers were sent, since
+     * PHP no longer accepts session ini changes at that point. Cookie
+     * parameters set explicitly with setCookieParams() are left untouched.
+     *
+     * @return void
+     */
+    private static function applySecureDefaults(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE || headers_sent()) {
+            return;
+        }
+
+        ini_set('session.use_strict_mode', '1');
+        ini_set('session.use_only_cookies', '1');
+
+        if (self::$cookieParamsConfigured) {
+            return;
+        }
+
+        $params = session_get_cookie_params();
+
+        session_set_cookie_params([
+            'lifetime' => $params['lifetime'],
+            'path' => $params['path'],
+            'domain' => $params['domain'],
+            'secure' => $params['secure'] || self::isHttps(),
+            'httponly' => true,
+            'samesite' => ($params['samesite'] ?? '') !== '' ? $params['samesite'] : 'Lax',
+        ]);
     }
 
     /**
@@ -547,6 +595,8 @@ class Session
         if ($secure === null) {
             $secure = self::isHttps();
         }
+
+        self::$cookieParamsConfigured = true;
 
         return session_set_cookie_params([
             'lifetime' => $lifetime,

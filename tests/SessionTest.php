@@ -250,6 +250,76 @@ class SessionTest extends TestCase
         $this->assertSame('Strict', $params['samesite']);
     }
 
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testStartEnablesStrictModeAndCookieOnlyIds(): void
+    {
+        Session::start();
+
+        $this->assertSame('1', ini_get('session.use_strict_mode'));
+        $this->assertSame('1', ini_get('session.use_only_cookies'));
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testStartAppliesSecureCookieDefaults(): void
+    {
+        $_SERVER['HTTPS'] = 'on';
+        Session::start();
+        $params = session_get_cookie_params();
+
+        $this->assertTrue($params['httponly']);
+        $this->assertTrue($params['secure']);
+        $this->assertSame('Lax', $params['samesite']);
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testStartKeepsExplicitCookieParams(): void
+    {
+        $_SERVER['HTTPS'] = 'on';
+        Session::setCookieParams(0, '/', '', false, false, 'Strict');
+        Session::start();
+        $params = session_get_cookie_params();
+
+        $this->assertFalse($params['secure']);
+        $this->assertFalse($params['httponly']);
+        $this->assertSame('Strict', $params['samesite']);
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testStartKeepsLifetimeSetBeforeStart(): void
+    {
+        Session::setLifetime(3600);
+        Session::start();
+
+        $this->assertSame(3600, session_get_cookie_params()['lifetime']);
+        $this->assertTrue(session_get_cookie_params()['httponly']);
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testStartRejectsUnknownSessionId(): void
+    {
+        // A random ID never issued by the server, so no session file exists for it.
+        $unknownId = bin2hex(random_bytes(16));
+        session_id($unknownId);
+        Session::start();
+
+        $this->assertNotSame($unknownId, session_id());
+    }
+
     // =========================================================================
     // 5. Lifetime guard
     // =========================================================================
