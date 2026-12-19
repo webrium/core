@@ -175,7 +175,7 @@ use Webrium\Hash;
 
 Hash::make('password')                  // bcrypt default
 Hash::make('password', PASSWORD_ARGON2ID)
-Hash::bcrypt('password', cost: 10)
+Hash::bcrypt('password', cost: 12)    // default cost: 12
 Hash::argon2i('password')
 Hash::argon2id('password')
 

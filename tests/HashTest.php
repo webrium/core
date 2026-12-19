@@ -82,6 +82,25 @@ class HashTest extends TestCase
         $this->assertTrue(Hash::check('secret', $result['hash']));
     }
 
+    public function testDefaultBcryptCostIsTwelve(): void
+    {
+        $this->assertSame(12, Hash::info(Hash::make('secret'))['options']['cost']);
+        $this->assertSame(12, Hash::info(Hash::bcrypt('secret'))['options']['cost']);
+    }
+
+    public function testHashMadeAtOldDefaultCostStillVerifiesAndIsUpgraded(): void
+    {
+        $oldHash = Hash::bcrypt('secret', 10);
+
+        $this->assertTrue(Hash::check('secret', $oldHash));
+        $this->assertTrue(Hash::needsRehash($oldHash));
+
+        $result = Hash::checkAndRehash('secret', $oldHash);
+
+        $this->assertTrue($result['verified']);
+        $this->assertSame(12, Hash::info($result['hash'])['options']['cost']);
+    }
+
     public function testCheckAndRehashReturnsNullHashWhenInvalid(): void
     {
         $hash   = Hash::bcrypt('secret', 4);

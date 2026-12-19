@@ -28,7 +28,7 @@ class Hash
      *
      * @var int
      */
-    private const DEFAULT_BCRYPT_COST = 10;
+    private const DEFAULT_BCRYPT_COST = 12;
 
     /**
      * Default memory cost for Argon2 (in KiB)
